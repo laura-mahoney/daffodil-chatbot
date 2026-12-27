@@ -8,10 +8,15 @@
 #
 # print(response)
 
+import os
+
+from dotenv import load_dotenv
 from openai import OpenAI
 
+load_dotenv()
+
 openai = OpenAI(
-    api_key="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"
+    api_key=os.getenv("OPENAI_API_SECRET_KEY")
 )
 
 user_input = "Cat laying with dog"
