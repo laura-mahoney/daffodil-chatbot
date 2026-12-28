@@ -1,5 +1,6 @@
 {% extends 'layout.html' %}
 {% from '_icons.html' import icon %}
+{% from '_garden_icons.html' import garden_icon %}
 
 {% block title %}Daffodil: plant care chat{% endblock %}
 
@@ -34,9 +35,9 @@
             <section aria-labelledby="tipsTitle">
                 <h3 class="section-title" id="tipsTitle">Get a better answer</h3>
                 <dl class="tips">
-                    <div><dt>Name the plant</dt><dd>If you’re not sure, describe its leaves and flowers.</dd></div>
-                    <div><dt>Describe its spot</dt><dd>Say how much light it gets and how often you water.</dd></div>
-                    <div><dt>Say what changed</dt><dd>Mention spots, drooping, pests or a recent move.</dd></div>
+                    <div><dt>{{ garden_icon('plant') }}Name the plant</dt><dd>If you’re not sure, describe its leaves and flowers.</dd></div>
+                    <div><dt>{{ garden_icon('watering-can') }}Describe its spot</dt><dd>Say how much light it gets and how often you water.</dd></div>
+                    <div><dt>{{ garden_icon('trowel') }}Say what changed</dt><dd>Mention spots, drooping, pests or a recent move.</dd></div>
                 </dl>
             </section>
         </div>

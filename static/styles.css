@@ -14,8 +14,6 @@
     --petal: #ffd23f;
     --trumpet: #f08c1a;
     --throat: #b65a08;
-    --stem: #3f8f57;
-    --leaf: #2c7445;
     --error-bg: #fdeae6;
     --error-ink: #8c2413;
     --shadow: 0 1px 2px rgb(17 39 26 / 6%), 0 8px 24px rgb(17 39 26 / 8%);
@@ -148,17 +146,17 @@ a { color: var(--primary); }
 .intro { display: grid; grid-template-columns: 1fr 210px; align-items: end; gap: 24px; }
 .intro h2, .intro h1 { font-size: clamp(2.1rem, 6vw, 3.2rem); font-weight: 700; letter-spacing: -.035em; }
 .intro p { max-width: 44ch; margin-top: 14px; color: var(--muted); font-size: 1.08rem; }
-.garden {
-    --petal: #f47c93;
-    --trumpet: #ffd23f;
-    --throat: #e0901a;
-    display: block;
-    width: 100%;
-    height: auto;
-}
-.garden .stem { fill: none; stroke: var(--stem); stroke-width: 5; stroke-linecap: round; }
-.garden .leaf { fill: var(--leaf); }
-.garden .soil { stroke: var(--control-line); stroke-width: 3; stroke-linecap: round; }
+.garden { display: block; width: 100%; height: auto; }
+/* Plain selectors, because ".garden .x" would not reach the reused flowers. */
+.petal-fold { fill: #a81f4b; opacity: .13; }
+.petal-vein { fill: none; stroke: #b32c55; stroke-width: .8; stroke-linecap: round; opacity: .35; }
+.cup { stroke: #d98a12; stroke-width: .7; }
+.cup-inside { fill: #8f4304; opacity: .8; }
+.stamens { fill: none; stroke: #ffe27a; stroke-width: 2.2; stroke-linecap: round; }
+.stem { fill: none; stroke: #2f7d48; stroke-width: 6; stroke-linecap: round; }
+.stem-shine { fill: none; stroke: #8fd08f; stroke-width: 1.6; stroke-linecap: round; opacity: .75; }
+.leaf-fold { fill: #0f3d22; opacity: .22; }
+.pebbles { fill: none; stroke: #c39a78; stroke-width: 3; stroke-linecap: round; }
 
 /* The ladybug climbs the stem, rests on the top flower, then walks back down. */
 .ladybug {
@@ -170,6 +168,7 @@ a { color: var(--primary); }
 .ladybug .shell { fill: #dc2626; stroke: #7f1212; stroke-width: .8; }
 .ladybug .head, .ladybug .dot { fill: #1d1414; }
 .ladybug .eye { fill: #fff; }
+.ladybug .shine { fill: #fff; opacity: .4; }
 .ladybug .legs, .ladybug .feelers { fill: none; stroke: #1d1414; stroke-width: 1.4; stroke-linecap: round; }
 .ladybug .legs { animation: scurry .4s ease-in-out infinite alternate; }
 .ladybug .legs-right { animation-direction: alternate-reverse; }
@@ -211,6 +210,7 @@ a { color: var(--primary); }
 
 .tips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin: 0; }
 .tips dt { font-weight: 700; }
+.tips svg { display: block; width: 52px; height: 52px; margin-bottom: 8px; }
 .tips dd { margin: 2px 0 0; color: var(--muted); font-size: .96rem; line-height: 1.5; }
 
 /* Messages */
@@ -325,7 +325,9 @@ a { color: var(--primary); }
     .ladybug-body { transform: scale(1.6); }
     .starters { grid-template-columns: 1fr; gap: 8px; }
     .starter { min-height: 50px; }
-    .tips { grid-template-columns: 1fr; gap: 12px; }
+    .tips { grid-template-columns: 1fr; gap: 16px; }
+    .tips div { position: relative; min-height: 48px; padding-left: 60px; }
+    .tips svg { position: absolute; top: 0; left: 0; width: 46px; height: 46px; }
     .message.user { max-width: 88%; }
     .composer-bar { padding: 14px 12px 12px; }
 }

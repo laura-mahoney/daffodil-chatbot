@@ -1,22 +1,53 @@
-<svg class="garden bloom" viewBox="0 0 220 250" aria-hidden="true">
+<svg class="garden" viewBox="0 0 220 252" aria-hidden="true">
     <defs>
+        <linearGradient id="petalFront" gradientUnits="userSpaceOnUse" x1="0" y1="-8" x2="0" y2="-46">
+            <stop stop-color="#c9365f"/><stop offset=".45" stop-color="#f2738f"/><stop offset="1" stop-color="#ffc2cd"/>
+        </linearGradient>
+        <linearGradient id="petalBack" gradientUnits="userSpaceOnUse" x1="0" y1="-8" x2="0" y2="-46">
+            <stop stop-color="#9f2349"/><stop offset="1" stop-color="#e5708c"/>
+        </linearGradient>
+        <radialGradient id="cup" cx=".42" cy=".38" r=".62">
+            <stop stop-color="#c26a08"/><stop offset=".45" stop-color="#f4a620"/><stop offset=".8" stop-color="#ffd84a"/><stop offset="1" stop-color="#ffeb94"/>
+        </radialGradient>
+        <radialGradient id="cupShadow">
+            <stop offset=".55" stop-color="#7d1536" stop-opacity=".5"/><stop offset="1" stop-color="#7d1536" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="leafFill" x1="0" y1="0" x2=".4" y2="1">
+            <stop stop-color="#6dbb74"/><stop offset=".5" stop-color="#358a50"/><stop offset="1" stop-color="#1c5a36"/>
+        </linearGradient>
+        <linearGradient id="soilFill" x1="0" y1="0" x2="0" y2="1">
+            <stop stop-color="#94694a"/><stop offset="1" stop-color="#5d3d29"/>
+        </linearGradient>
         <g id="flower">
-            {% for i in range(6) %}<path class="petal" transform="rotate({{ i * 60 }})" d="M0-8C-17-17-15-38 0-46 15-38 17-17 0-8Z"/>{% endfor %}
-            <circle class="trumpet" r="14.5"/>
-            <circle class="throat" r="7"/>
+            {% for i in range(6) %}<path fill="url(#petalBack)" transform="rotate({{ i * 60 + 30 }}) scale(.94)" d="M0-8C-17-17-15-38 0-46 15-38 17-17 0-8Z"/>{% endfor %}
+            {% for i in range(6) %}<g transform="rotate({{ i * 60 }})">
+                <path fill="url(#petalFront)" d="M0-8C-17-17-15-38 0-46 15-38 17-17 0-8Z"/>
+                <path class="petal-fold" d="M0-8C4-20 4-34 0-46 15-38 17-17 0-8Z"/>
+                <path class="petal-vein" d="M0-14C-1-24-1-32 0-40M-4-17C-7-25-6-31-4-35M4-17C7-25 6-31 4-35"/>
+            </g>{% endfor %}
+            <circle r="23" fill="url(#cupShadow)"/>
+            <path class="cup" fill="url(#cup)" d="M13.5 0.0Q16.9 4.5 11.7 6.7Q12.4 12.4 6.8 11.7Q4.5 16.9 0.0 13.5Q-4.5 16.9 -6.7 11.7Q-12.4 12.4 -11.7 6.7Q-16.9 4.5 -13.5 0.0Q-16.9 -4.5 -11.7 -6.7Q-12.4 -12.4 -6.8 -11.7Q-4.5 -16.9 -0.0 -13.5Q4.5 -16.9 6.8 -11.7Q12.4 -12.4 11.7 -6.8Q16.9 -4.5 13.5 0.0Z"/>
+            <circle class="cup-inside" r="7"/>
+            <path class="stamens" d="M0-3V-3M2.9-.9V-.9M1.8 2.4V2.4M-1.8 2.4V2.4M-2.9-.9V-.9"/>
         </g>
     </defs>
     <path class="stem" d="M108 244C108 190 112 140 106 62"/>
     <path class="stem" d="M94 244C88 206 74 176 50 146"/>
     <path class="stem" d="M122 244C126 212 146 190 172 166"/>
-    <path class="leaf" d="M100 244C92 190 78 150 84 104 100 146 110 194 108 244Z"/>
-    <path class="leaf" d="M112 244C118 190 136 150 142 112 144 156 134 204 122 244Z"/>
-    <path class="leaf" d="M88 244C72 222 44 212 22 210 48 198 84 212 100 244Z"/>
-    <path class="leaf" d="M120 244C140 226 168 216 200 218 174 202 134 214 114 244Z"/>
-    <path class="soil" d="M18 246H202"/>
-    <use href="#flower" transform="translate(106 58) rotate(8) scale(1.1)"/>
+    <path class="stem-shine" d="M108 244C108 190 112 140 106 62M94 244C88 206 74 176 50 146M122 244C126 212 146 190 172 166" transform="translate(-1.2)"/>
+    <path fill="url(#leafFill)" d="M100 244C92 190 78 150 84 104 100 146 110 194 108 244Z"/>
+    <path class="leaf-fold" d="M104 244C98 196 88 152 84 104 100 146 110 194 108 244Z"/>
+    <path fill="url(#leafFill)" d="M112 244C118 190 136 150 142 112 144 156 134 204 122 244Z"/>
+    <path class="leaf-fold" d="M117 244C126 196 138 156 142 112 144 156 134 204 122 244Z"/>
+    <path fill="url(#leafFill)" d="M88 244C72 222 44 212 22 210 48 198 84 212 100 244Z"/>
+    <path class="leaf-fold" d="M94 244C78 216 50 205 22 210 48 198 84 212 100 244Z"/>
+    <path fill="url(#leafFill)" d="M120 244C140 226 168 216 200 218 174 202 134 214 114 244Z"/>
+    <path class="leaf-fold" d="M117 244C136 218 170 210 200 218 174 202 134 214 114 244Z"/>
+    <path fill="url(#soilFill)" d="M10 250C26 238 62 235 110 235S194 238 210 250Z"/>
+    <path class="pebbles" d="M52 245V245M78 242V242M146 243V243M172 246V246M118 247V247"/>
     <use href="#flower" transform="translate(48 140) rotate(-18) scale(.8)"/>
     <use href="#flower" transform="translate(174 160) rotate(22) scale(.7)"/>
+    <use href="#flower" transform="translate(106 58) rotate(8) scale(1.1)"/>
     {# Drawn facing right, so it points along its path. #}
     <g class="ladybug">
         <g class="ladybug-body">
@@ -31,6 +62,7 @@
                 <path class="shell" d="M8 0C8-6 4-9-1-9-7-9-10-5-10 0Z"/>
                 <circle class="dot" cx="3" cy="-5" r="1.8"/>
                 <circle class="dot" cx="-3.5" cy="-3.6" r="2"/>
+                <ellipse class="shine" cx="-.4" cy="-6.6" rx="2" ry=".9"/>
             </g>
             <g class="wing wing-right">
                 <path class="shell" d="M8 0C8 6 4 9-1 9-7 9-10 5-10 0Z"/>
