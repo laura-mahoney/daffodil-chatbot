@@ -20,7 +20,7 @@ CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-6-luna")
 IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2.6-flare")
 
 MAX_INPUT_CHARS = 2000
-MAX_REPLY_TOKENS = 1000
+MAX_REPLY_TOKENS = 1500
 MAX_HISTORY_MESSAGES = 20
 
 SYSTEM_PROMPT = (
@@ -28,11 +28,14 @@ SYSTEM_PROMPT = (
     "to garden and take care of house plants. Please provide clear instructions on how to "
     "take care of plants, herbs, and flowers. Help people understand how to take care of "
     "their plants, herbs, and flowers. Format answers with short paragraphs, bold key terms, "
-    "and bulleted or numbered lists. Don't use tables."
+    "and bulleted or numbered lists. Don't use tables. "
+    "Keep every answer under 400 words, even when asked for a long or complete guide. If a "
+    "topic needs more, cover the essentials and offer to go deeper on one part."
 )
 
 BUSY_MESSAGE = "Daffodil is getting a lot of requests right now. Please try again later."
 FAILED_MESSAGE = "Sorry, something went wrong. Please try again."
+CUT_OFF_MESSAGE = "That answer reached the length limit. Ask Daffodil to continue for the rest."
 TOO_LONG_MESSAGE = f"Please keep messages under {MAX_INPUT_CHARS} characters."
 
 app = FastAPI()
@@ -81,7 +84,7 @@ async def chat_page(request: Request):
 
 @app.websocket("/ws")
 async def chat(websocket: WebSocket):
-    """Stream replies as JSON events: delta (text), done, or error (text).
+    """Stream replies as JSON events: delta (text), done (optional note), or error (text).
 
     The conversation belongs to this connection, so visitors never share one.
     """
@@ -103,6 +106,7 @@ async def chat(websocket: WebSocket):
 
             pending = [*history, {"role": "user", "content": user_input}]
             reply = ""
+            cut_off = False
             try:
                 stream = await get_client().chat.completions.create(
                     model=CHAT_MODEL,
@@ -115,8 +119,11 @@ async def chat(websocket: WebSocket):
                 )
                 async with stream:
                     async for chunk in stream:
-                        text = chunk.choices[0].delta.content if chunk.choices else None
-                        if text:
+                        if not chunk.choices:
+                            continue
+                        choice = chunk.choices[0]
+                        cut_off = cut_off or choice.finish_reason == "length"
+                        if text := choice.delta.content:
                             reply += text
                             await websocket.send_json({"type": "delta", "text": text})
                 if not reply:
@@ -130,7 +137,10 @@ async def chat(websocket: WebSocket):
 
             pending.append({"role": "assistant", "content": reply})
             history = pending[-MAX_HISTORY_MESSAGES:]
-            await websocket.send_json({"type": "done"})
+            done = {"type": "done"}
+            if cut_off:
+                done["note"] = CUT_OFF_MESSAGE
+            await websocket.send_json(done)
     except WebSocketDisconnect:
         pass
 
@@ -142,11 +152,12 @@ async def image_page(request: Request):
 
 @app.post("/image", response_class=HTMLResponse)
 async def create_image(request: Request, user_input: Annotated[str, Form()] = ""):
-    prompt = user_input.strip()
+    # Browsers send line breaks as two characters but count them as one.
+    prompt = user_input.replace("\r\n", "\n").strip()
     if not prompt:
         return render_image_page(request, 400, error="Please describe an image first.")
     if len(prompt) > MAX_INPUT_CHARS:
-        return render_image_page(request, 400, error=TOO_LONG_MESSAGE)
+        return render_image_page(request, 400, error=TOO_LONG_MESSAGE, prompt=prompt)
     if not image_limiter.allow(visitor_id(request)):
         return render_image_page(request, 429, error=BUSY_MESSAGE, prompt=prompt)
 
