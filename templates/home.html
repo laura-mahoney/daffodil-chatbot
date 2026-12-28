@@ -1,102 +1,61 @@
 {% extends 'layout.html' %}
+{% from '_icons.html' import icon %}
+
+{% block title %}Daffodil: plant care chat{% endblock %}
 
 {% block content %}
-<div class="card text-center mt-5">
-    <div class="card-header">
-        Chat History:
+<main class="scroller" id="scroller">
+    <div class="column">
+        <h1 class="visually-hidden">Chat with Daffodil</h1>
+
+        <div class="welcome" id="welcome">
+            <div class="intro">
+                <div>
+                    <h2>What are you growing?</h2>
+                    <p>Ask about any houseplant, herb or flower. Daffodil gives you clear steps to plant it, care for it or bring it back to health.</p>
+                </div>
+                {% include '_garden.html' %}
+            </div>
+
+            <section aria-labelledby="startersTitle">
+                <h3 class="section-title" id="startersTitle">Try one of these</h3>
+                <div class="starters">
+                    {% for question in [
+                        'Why are my pothos leaves turning yellow?',
+                        'Which herbs grow well on a windowsill?',
+                        'When should I plant daffodil bulbs?',
+                        'What houseplants can survive low light?',
+                    ] %}
+                    <button class="starter" type="button" data-starter>{{ question }}{{ icon('arrow') }}</button>
+                    {% endfor %}
+                </div>
+            </section>
+
+            <section aria-labelledby="tipsTitle">
+                <h3 class="section-title" id="tipsTitle">Get a better answer</h3>
+                <dl class="tips">
+                    <div><dt>Name the plant</dt><dd>If you’re not sure, describe its leaves and flowers.</dd></div>
+                    <div><dt>Describe its spot</dt><dd>Say how much light it gets and how often you water.</dd></div>
+                    <div><dt>Say what changed</dt><dd>Mention spots, drooping, pests or a recent move.</dd></div>
+                </dl>
+            </section>
+        </div>
+
+        <div class="messages" id="messages" role="log" aria-label="Conversation"></div>
     </div>
-    <div class="card-body chat-history" id="chatHistory" role="log" aria-label="Chat history"></div>
+</main>
+
+<div class="composer-bar">
+    <form class="composer" id="composer">
+        <textarea id="userInput" rows="1" maxlength="{{ max_input_chars }}" aria-label="Your question"
+                  placeholder="Ask about a plant" autocomplete="off"></textarea>
+        <button class="send" type="submit" aria-label="Send" disabled>{{ icon('send') }}</button>
+    </form>
+    <p class="fine-print">Refreshing clears your chat. AI can be wrong, so check before eating a plant or keeping it near pets.</p>
 </div>
-<form class="container" id="footer">
-    <div class="input-group mb-3">
-        <input class="form-control" placeholder="Add input here" id="userInput"
-               aria-label="Your message" maxlength="{{ max_input_chars }}" autocomplete="off">
-        <button class="btn btn-outline-primary" type="submit" id="sendButton">Send</button>
-    </div>
-</form>
+{% endblock %}
 
-<script>
-    const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-    const socketUrl = `${scheme}://${window.location.host}/ws`;
-    const form = document.getElementById("footer");
-    const sendButton = document.getElementById("sendButton");
-    const userInput = document.getElementById("userInput");
-    const chatHistory = document.getElementById("chatHistory");
-
-    let ws = null;
-    let replyDiv = null; // The reply being streamed, once its first text arrives
-    let waiting = false;
-    let hasContext = false; // Whether the server remembers earlier messages
-
-    function addMessage(className, text) {
-        const div = document.createElement("div");
-        div.className = `chat-message ${className}`;
-        div.textContent = text;
-        chatHistory.appendChild(div);
-        scrollToLatest();
-        return div;
-    }
-
-    function scrollToLatest() {
-        // Bootstrap makes scrolling smooth, which lags behind streamed text.
-        window.scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" });
-    }
-
-    function setWaiting(value) {
-        waiting = value;
-        sendButton.disabled = value;
-        chatHistory.setAttribute("aria-busy", String(value));
-        if (!value) replyDiv = null;
-    }
-
-    function connect() {
-        const socket = new WebSocket(socketUrl);
-        socket.onmessage = function (event) {
-            const data = JSON.parse(event.data);
-            if (data.type === "delta") {
-                if (!replyDiv) replyDiv = addMessage("ai-response", "");
-                replyDiv.textContent += data.text;
-                scrollToLatest();
-            } else {
-                if (data.type === "error") addMessage("error", data.text);
-                else hasContext = true;
-                setWaiting(false);
-            }
-        };
-        socket.onclose = function () {
-            if (socket !== ws) return;
-            ws = null;
-            if (waiting) {
-                addMessage("error", "The connection was lost. Please send your message again.");
-                setWaiting(false);
-            }
-        };
-        return socket;
-    }
-
-    form.addEventListener("submit", function (event) {
-        event.preventDefault();
-        const message = userInput.value.trim();
-        if (!message || waiting) return;
-
-        if (!ws) {
-            ws = connect();
-            if (hasContext) {
-                addMessage("error", "Reconnected. Daffodil no longer remembers the messages above.");
-                hasContext = false;
-            }
-        }
-        addMessage("user-input", message);
-        userInput.value = "";
-        setWaiting(true);
-
-        if (ws.readyState === WebSocket.OPEN) {
-            ws.send(message);
-        } else {
-            ws.addEventListener("open", (e) => e.target.send(message), { once: true });
-        }
-    });
-
-    ws = connect();
-</script>
+{% block scripts %}
+<script src="/static/markdown.js"></script>
+<script src="/static/chat.js"></script>
 {% endblock %}

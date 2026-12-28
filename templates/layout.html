@@ -3,70 +3,21 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-
-    <!-- Bootstrap CSS -->
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-EVSTQN3/azprG1Anm3QDgpJLIm9Nao0Yz1ztcQTwFspd3yD65VohhpuuCOmLASjC" crossorigin="anonymous">
-
-    <title>Daffodil Chatbot</title>
-    <style>
-        .card {
-            margin-left: 20px !important;
-            margin-right: 20px !important;
-        }
-        .chat-history {
-            text-align: left;
-            width: 100%;
-            display: flex;
-            flex-direction: column;
-            overflow-y: auto;
-        }
-        .chat-message {
-            width: fit-content;
-            word-wrap: break-word;
-        }
-        .chat-message.user-input {
-            background-color: #d0eaff;
-            text-align: left;
-            border-radius: 5px;
-            padding: 5px;
-            margin-bottom: 8px;
-        }
-        .chat-message.ai-response {
-            background-color: #f1f1f1;
-            border-radius: 5px;
-            padding: 5px;
-            margin-bottom: 8px;
-        }
-        .chat-message.ai-response {
-            white-space: pre-wrap;
-        }
-        .chat-message.error {
-            background-color: #fde8e8;
-            color: #8a1c1c;
-            border-radius: 5px;
-            padding: 5px;
-            margin-bottom: 8px;
-        }
-        /* Leaves room so the fixed input never covers the last message. */
-        body {
-            padding-bottom: 110px;
-        }
-        #footer {
-            position: fixed;
-            bottom: 0;
-            left: 0;
-            right: 0;
-            max-width: none;
-            padding: 12px 20px 8px;
-            background-color: white;
-        }
-    </style>
+    <title>{% block title %}{% endblock %}</title>
+    <meta name="description" content="Daffodil is an AI gardening assistant for houseplants, herbs and flowers.">
+    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#16251b" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@700&family=Figtree:wght@400;500;600;700&display=swap">
+    <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-    {% include 'navbar.html'%}
+    {% include 'navbar.html' %}
     {% block content %}{% endblock %}
-    <!-- Option 1: Bootstrap Bundle with Popper -->
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.0.2/dist/js/bootstrap.bundle.min.js" integrity="sha384-MrcW6ZMFYlzcLA8Nl+NtUVF0sA7MsXsP1UyJoMp4YLEuNSfAP+JcXn/tWtIaxVXM" crossorigin="anonymous"></script>
+    <template id="bloomTemplate">{% include '_bloom.html' %}</template>
+    <script src="/static/composer.js"></script>
+    {% block scripts %}{% endblock %}
 </body>
-
 </html>

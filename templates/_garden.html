@@ -1,0 +1,20 @@
+<svg class="garden bloom" viewBox="0 0 220 250" aria-hidden="true">
+    <defs>
+        <g id="flower">
+            {% for i in range(6) %}<path class="petal" transform="rotate({{ i * 60 }})" d="M0-8C-17-17-15-38 0-46 15-38 17-17 0-8Z"/>{% endfor %}
+            <circle class="trumpet" r="14.5"/>
+            <circle class="throat" r="7"/>
+        </g>
+    </defs>
+    <path class="stem" d="M108 244C108 190 112 140 106 62"/>
+    <path class="stem" d="M94 244C88 206 74 176 50 146"/>
+    <path class="stem" d="M122 244C126 212 146 190 172 166"/>
+    <path class="leaf" d="M100 244C92 190 78 150 84 104 100 146 110 194 108 244Z"/>
+    <path class="leaf" d="M112 244C118 190 136 150 142 112 144 156 134 204 122 244Z"/>
+    <path class="leaf" d="M88 244C72 222 44 212 22 210 48 198 84 212 100 244Z"/>
+    <path class="leaf" d="M120 244C140 226 168 216 200 218 174 202 134 214 114 244Z"/>
+    <path class="soil" d="M18 246H202"/>
+    <use href="#flower" transform="translate(106 58) rotate(8) scale(1.1)"/>
+    <use href="#flower" transform="translate(48 140) rotate(-18) scale(.8)"/>
+    <use href="#flower" transform="translate(174 160) rotate(22) scale(.7)"/>
+</svg>
