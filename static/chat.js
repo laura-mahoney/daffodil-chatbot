@@ -65,7 +65,10 @@ function connect() {
         }
         stopWaiting();
         if (data.type === "error") addMessage("note", data.text);
-        else hasContext = true;
+        else {
+            hasContext = true;
+            if (data.note) addMessage("note", data.note);
+        }
     };
     socket.onclose = () => {
         if (socket !== ws) return;

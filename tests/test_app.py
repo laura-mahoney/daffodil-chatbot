@@ -9,8 +9,9 @@ from rate_limit import RateLimiter
 
 
 class FakeStream:
-    def __init__(self, tokens):
+    def __init__(self, tokens, finish_reason):
         self.tokens = tokens
+        self.finish_reason = finish_reason
 
     async def __aenter__(self):
         return self
@@ -21,12 +22,16 @@ class FakeStream:
     async def __aiter__(self):
         for token in self.tokens:
             delta = SimpleNamespace(content=token)
-            yield SimpleNamespace(choices=[SimpleNamespace(delta=delta)])
+            yield SimpleNamespace(choices=[SimpleNamespace(delta=delta, finish_reason=None)])
+        # The last chunk has no text, only the reason the reply ended.
+        end = SimpleNamespace(delta=SimpleNamespace(content=None), finish_reason=self.finish_reason)
+        yield SimpleNamespace(choices=[end])
 
 
 class FakeOpenAI:
     def __init__(self):
         self.tokens = ["D", "aff", "od", "ils", " love", " sun", ".\n\n", "1", "."]
+        self.finish_reason = "stop"
         self.error = None
         self.requests = []
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=self.reply))
@@ -36,7 +41,7 @@ class FakeOpenAI:
         self.requests.append(request)
         if self.error:
             raise self.error
-        return FakeStream(self.tokens)
+        return FakeStream(self.tokens, self.finish_reason)
 
     async def image(self, **request):
         self.requests.append(request)
@@ -108,6 +113,16 @@ def test_chat_error_hides_details_and_chat_recovers(client, openai):
     assert contents(openai.requests[-1]) == ["works"]
 
 
+def test_cut_off_reply_is_explained_and_can_continue(client, openai):
+    with client.websocket_connect("/ws") as ws:
+        openai.finish_reason = "length"
+        reply, event = ask(ws, "long guide")
+        assert event == {"type": "done", "note": main.CUT_OFF_MESSAGE}
+        openai.finish_reason = "stop"
+        assert ask(ws, "continue")[1] == {"type": "done"}
+    assert contents(openai.requests[-1]) == ["long guide", reply, "continue"]
+
+
 def test_long_message_is_rejected(client, openai):
     with client.websocket_connect("/ws") as ws:
         _, event = ask(ws, "x" * (main.MAX_INPUT_CHARS + 1))
@@ -146,6 +161,20 @@ def test_image_is_rate_limited(client, openai, monkeypatch):
 
 def test_empty_image_prompt_is_rejected(client, openai):
     assert client.post("/image", data={"user_input": "  "}).status_code == 400
+    assert openai.requests == []
+
+
+def test_image_line_breaks_count_once(client, openai):
+    prompt = "a\r\n" * (main.MAX_INPUT_CHARS // 2 - 1) + "aa"
+    assert client.post("/image", data={"user_input": prompt}).status_code == 200
+    assert len(openai.requests[-1]["prompt"]) == main.MAX_INPUT_CHARS
+
+
+def test_too_long_image_prompt_is_kept(client, openai):
+    prompt = "x" * (main.MAX_INPUT_CHARS + 1)
+    page = client.post("/image", data={"user_input": prompt})
+    assert page.status_code == 400
+    assert prompt in page.text
     assert openai.requests == []
 
 
