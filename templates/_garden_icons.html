@@ -1,0 +1,36 @@
+{% macro garden_icon(name) %}
+<svg viewBox="0 0 48 48" aria-hidden="true">
+    {%- if name == 'plant' %}
+    <path d="M24 29V15" fill="none" stroke="#2f7d48" stroke-width="2.6" stroke-linecap="round"/>
+    <path fill="#358a50" d="M24 23C13 23 8 16 8 9 18 8 24 14 24 23Z"/>
+    <path fill="#6dbb74" d="M24 23C22 16 16 11 8 9 18 8 24 14 24 23Z"/>
+    <path fill="#358a50" d="M24 18C24 9 30 4 40 3 40 13 34 18 24 18Z"/>
+    <path fill="#6dbb74" d="M24 18C24 9 30 4 40 3 34 7 28 12 24 18Z"/>
+    <path fill="#d9774a" d="M14 33H34L31.5 45.5H16.5Z"/>
+    <path fill="#b4552e" d="M27 33H34L31.5 45.5H26Z"/>
+    <path fill="#8f3f20" d="M14 33H34L33.6 35H14.4Z"/>
+    <rect x="11.5" y="27.5" width="25" height="6" rx="2" fill="#eb9163"/>
+    <path fill="#c96539" d="M28 27.5H34.5A2 2 0 0 1 36.5 29.5V31.5A2 2 0 0 1 34.5 33.5H28Z"/>
+    {%- elif name == 'watering-can' %}
+    <path d="M35 24C46 22 46 39 34 39" fill="none" stroke="#2b7f93" stroke-width="3.2" stroke-linecap="round"/>
+    <path d="M19 21C19 9 34 9 34 21" fill="none" stroke="#3b9db3" stroke-width="3.2" stroke-linecap="round"/>
+    <path fill="#3b9db3" d="M17 38 6.5 18 10 16 20 28Z"/>
+    <path fill="#5fbccd" d="M16 20H36L38 41.5A3 3 0 0 1 35 44.5H17A3 3 0 0 1 14 41.5Z"/>
+    <path fill="#3b9db3" d="M29 20H36L38 41.5A3 3 0 0 1 35 44.5H28C30 36 30 28 29 20Z"/>
+    <path d="M19.5 25 18.6 37" fill="none" stroke="#b9e6ee" stroke-width="2.4" stroke-linecap="round"/>
+    <ellipse cx="26" cy="20" rx="10" ry="2.2" fill="#24697a"/>
+    <path d="M3 19.5 12.5 13.5" fill="none" stroke="#24697a" stroke-width="4" stroke-linecap="round"/>
+    <path fill="#4aa8e0" d="M4 24C6 27 6.5 28 6.5 29.3A2.5 2.5 0 0 1 1.5 29.3C1.5 28 2 27 4 24ZM8.5 32C10.3 34.7 10.8 35.7 10.8 36.8A2.3 2.3 0 0 1 6.2 36.8C6.2 35.7 6.7 34.7 8.5 32Z"/>
+    {%- elif name == 'trowel' %}
+    <g transform="rotate(38 24 24)">
+        <path d="M24 17V26" fill="none" stroke="#7d8b85" stroke-width="3.4"/>
+        <rect x="20.5" y="0" width="7" height="18" rx="3.5" fill="#d9774a"/>
+        <path fill="#b4552e" d="M24 0A3.5 3.5 0 0 1 27.5 3.5V14.5A3.5 3.5 0 0 1 24 18Z"/>
+        <path fill="#c3cfca" d="M17.5 24H30.5A2 2 0 0 1 32.5 26V35C32.5 41 28 45 24 48 20 45 15.5 41 15.5 35V26A2 2 0 0 1 17.5 24Z"/>
+        <path fill="#94a49d" d="M24 24H30.5A2 2 0 0 1 32.5 26V35C32.5 41 28 45 24 48Z"/>
+        <path d="M19 28V35" fill="none" stroke="#f2f7f4" stroke-width="2" stroke-linecap="round"/>
+        <path fill="#7a5238" d="M15.7 37C18 35.5 20 38.5 23 37 26 35.5 29 38.5 32.3 37 31 42 27.5 45.400 24 48 20.5 45.400 17 42 15.7 37Z"/>
+    </g>
+    {%- endif %}
+</svg>
+{% endmacro %}
