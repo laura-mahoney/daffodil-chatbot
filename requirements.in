@@ -1,6 +1,5 @@
 fastapi
 jinja2
-mangum
 openai
 python-dotenv
 python-multipart

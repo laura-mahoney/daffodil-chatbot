@@ -8,7 +8,6 @@ from fastapi import FastAPI, Form, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
-from mangum import Mangum
 from openai import AsyncOpenAI
 
 from rate_limit import RateLimiter
@@ -37,7 +36,6 @@ FAILED_MESSAGE = "Sorry, something went wrong. Please try again."
 TOO_LONG_MESSAGE = f"Please keep messages under {MAX_INPUT_CHARS} characters."
 
 app = FastAPI()
-handler = Mangum(app)
 
 BASE_DIR = Path(__file__).parent
 app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
