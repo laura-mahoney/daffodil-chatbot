@@ -1,5 +1,5 @@
 # daffodil-chatbot
-https://daffodil-chatbot-1.onrender.com/
+https://daffodil-chatbot.onrender.com/
 ### Description: A gardening AI chatbot built with Python and OpenAI API intended to help users with all of their indoor and outdoor gardening needs.
 ### Technologies: Python, OpenAI, FastAPI, and Jinja2
 ### Screenshot:
