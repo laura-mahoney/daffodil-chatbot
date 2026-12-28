@@ -1,5 +1,5 @@
 :root {
-    color-scheme: light dark;
+    color-scheme: light;
     --bg: #eff6ed;
     --surface: #ffffff;
     --surface-soft: #e1eedd;
@@ -22,27 +22,6 @@
     --body: "Figtree", system-ui, sans-serif;
     --display: "Bricolage Grotesque", "Figtree", system-ui, sans-serif;
     --column: 760px;
-}
-
-@media (prefers-color-scheme: dark) {
-    :root {
-        --bg: #0d1811;
-        --surface: #16251b;
-        --surface-soft: #203527;
-        --ink: #e6f2e6;
-        --muted: #a2bba8;
-        --line: #2a4132;
-        --control-line: #64816c;
-        --primary: #7fd693;
-        --primary-hover: #9be3ab;
-        --on-primary: #0b2214;
-        --tile: #1f4a30;
-        --stem: #4e9c65;
-        --leaf: #3b8352;
-        --error-bg: #3c1c16;
-        --error-ink: #ffb9a9;
-        --shadow: 0 8px 24px rgb(0 0 0 / 30%);
-    }
 }
 
 *, *::before, *::after { box-sizing: border-box; }
