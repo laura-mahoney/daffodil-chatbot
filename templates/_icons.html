@@ -1,0 +1,8 @@
+{% macro icon(name) %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    {%- if name == 'send' %}<path d="M12 20V4M5 11l7-7 7 7"/>
+    {%- elif name == 'plus' %}<path d="M12 5v14M5 12h14"/>
+    {%- elif name == 'arrow' %}<path d="M7 17 17 7M8 7h9v9"/>
+    {%- elif name == 'download' %}<path d="M12 4v11M7 11l5 5 5-5M5 20h14"/>
+    {%- endif %}</svg>
+{% endmacro %}

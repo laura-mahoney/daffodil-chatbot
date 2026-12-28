@@ -1,25 +1,69 @@
 {% extends 'layout.html' %}
+{% from '_icons.html' import icon %}
+
+{% block title %}Daffodil: garden images{% endblock %}
 
 {% block content %}
-<div class="card text-center mt-5">
-    <div class="card-header">
-        Image Generation:
+<main class="scroller">
+    <div class="column">
+        <div id="imageContent">
+            {% if error %}
+            <p class="notice" role="alert">{{ error }}</p>
+            {% endif %}
+
+            {% if image_url %}
+            <h1 class="visually-hidden">Your image</h1>
+            <figure class="picture">
+                <img src="{{ image_url }}" alt="Generated image: {{ prompt }}" width="1024" height="1024">
+                <figcaption>
+                    <span>{{ prompt }}</span>
+                    <a class="button" href="{{ image_url }}" download="daffodil-image.jpg">{{ icon('download') }}Download</a>
+                </figcaption>
+            </figure>
+            {% else %}
+            <div class="welcome">
+                <div class="intro">
+                    <div>
+                        <h1>Picture your garden</h1>
+                        <p>Describe a plant, a bouquet or a whole garden, and Daffodil will create an image of it. Include the setting, colors and style you want.</p>
+                    </div>
+                    {% include '_garden.html' %}
+                </div>
+                <section aria-labelledby="startersTitle">
+                    <h2 class="section-title" id="startersTitle">Start with an idea</h2>
+                    <div class="starters">
+                        {% for idea in [
+                            'A small balcony garden full of herbs at sunrise',
+                            'A watercolor bouquet of daffodils and tulips',
+                            'A cozy reading corner filled with houseplants',
+                            'A cottage garden path lined with lavender',
+                        ] %}
+                        <button class="starter" type="button" data-starter>{{ idea }}{{ icon('arrow') }}</button>
+                        {% endfor %}
+                    </div>
+                </section>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="painting thinking" id="painting" role="status" hidden>
+            <span class="tile">{% include '_bloom.html' %}</span>
+            <h2>Growing your image</h2>
+            <p>This usually takes less than 20 seconds.</p>
+        </div>
     </div>
-    <div class="card-body">
-        {% if error %}
-        <p class="text-danger mb-0" role="alert">{{ error }}</p>
-        {% elif image_url %}
-        <img class="img-fluid" src="{{ image_url }}" alt="Generated image: {{ prompt }}" width="512" height="512">
-        {% else %}
-        <p class="mb-0">Describe an image to create it.</p>
-        {% endif %}
-    </div>
+</main>
+
+<div class="composer-bar">
+    <form class="composer" id="composer" action="/image" method="POST">
+        <textarea id="userInput" name="user_input" rows="1" maxlength="{{ max_input_chars }}" required
+                  aria-label="Image description" placeholder="Describe an image">{{ prompt or '' }}</textarea>
+        <button class="send" type="submit">Create</button>
+    </form>
+    <p class="fine-print">Images are made by AI and aren’t saved. Download any you want to keep.</p>
 </div>
-<form class="container" id="footer" action="/image" method="POST">
-    <div class="input-group mb-3">
-        <input class="form-control" placeholder="Add input here" name="user_input" value="{{ prompt or '' }}"
-               aria-label="Image description" maxlength="{{ max_input_chars }}" required>
-        <button class="btn btn-outline-primary" type="submit">Send</button>
-    </div>
-</form>
+{% endblock %}
+
+{% block scripts %}
+<script src="/static/image.js"></script>
 {% endblock %}

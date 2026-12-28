@@ -6,6 +6,7 @@ from typing import Annotated
 from dotenv import load_dotenv
 from fastapi import FastAPI, Form, Request, WebSocket, WebSocketDisconnect
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from mangum import Mangum
 from openai import AsyncOpenAI
@@ -27,7 +28,8 @@ SYSTEM_PROMPT = (
     "You are a plant and flower specialist AI, completely dedicated to teaching others how "
     "to garden and take care of house plants. Please provide clear instructions on how to "
     "take care of plants, herbs, and flowers. Help people understand how to take care of "
-    "their plants, herbs, and flowers."
+    "their plants, herbs, and flowers. Format answers with short paragraphs, bold key terms, "
+    "and bulleted or numbered lists. Don't use tables."
 )
 
 BUSY_MESSAGE = "Daffodil is getting a lot of requests right now. Please try again later."
@@ -36,7 +38,10 @@ TOO_LONG_MESSAGE = f"Please keep messages under {MAX_INPUT_CHARS} characters."
 
 app = FastAPI()
 handler = Mangum(app)
-templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
+
+BASE_DIR = Path(__file__).parent
+app.mount("/static", StaticFiles(directory=BASE_DIR / "static"), name="static")
+templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 chat_limiter = RateLimiter(
     per_minute=int(os.getenv("CHAT_LIMIT_PER_MINUTE", "10")),

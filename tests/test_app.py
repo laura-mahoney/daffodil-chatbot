@@ -1,3 +1,4 @@
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -158,3 +159,11 @@ def test_limiter_windows_reset():
     assert not limiter.allow("c")  # Daily cap covers everyone
     now[0] = 86400
     assert limiter.allow("c")
+
+
+@pytest.mark.parametrize("path", ["/", "/image"])
+def test_page_assets_exist(client, path):
+    assets = set(re.findall(r'(?:src|href)="(/static/[^"]+)"', client.get(path).text))
+    assert assets
+    for asset in assets:
+        assert client.get(asset).status_code == 200, asset
