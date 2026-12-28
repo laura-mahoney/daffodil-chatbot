@@ -1,91 +1,173 @@
-from openai import OpenAI
-from fastapi import FastAPI, Form, Request, WebSocket
-from typing import Annotated
-from fastapi.templating import Jinja2Templates
-from fastapi.responses import HTMLResponse
-from mangum import Mangum
+import logging
 import os
+from pathlib import Path
+from typing import Annotated
+
 from dotenv import load_dotenv
+from fastapi import FastAPI, Form, Request, WebSocket, WebSocketDisconnect
+from fastapi.responses import HTMLResponse
+from fastapi.templating import Jinja2Templates
+from mangum import Mangum
+from openai import AsyncOpenAI
+
+from rate_limit import RateLimiter
 
 load_dotenv()
 
-client = OpenAI()
-app = FastAPI()
-handler = Mangum(app)
+logger = logging.getLogger("daffodil")
 
-openai = OpenAI(
-    api_key = os.getenv("OPENAI_API_SECRET_KEY")
+CHAT_MODEL = os.getenv("CHAT_MODEL", "gpt-6-luna")
+IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2.6-flare")
+
+MAX_INPUT_CHARS = 2000
+MAX_REPLY_TOKENS = 1000
+MAX_HISTORY_MESSAGES = 20
+
+SYSTEM_PROMPT = (
+    "You are a plant and flower specialist AI, completely dedicated to teaching others how "
+    "to garden and take care of house plants. Please provide clear instructions on how to "
+    "take care of plants, herbs, and flowers. Help people understand how to take care of "
+    "their plants, herbs, and flowers."
 )
 
-templates = Jinja2Templates(directory="templates")
-chat_responses = []
+BUSY_MESSAGE = "Daffodil is getting a lot of requests right now. Please try again later."
+FAILED_MESSAGE = "Sorry, something went wrong. Please try again."
+TOO_LONG_MESSAGE = f"Please keep messages under {MAX_INPUT_CHARS} characters."
 
-@app.websocket("/ws")
-async def chat(websocket: WebSocket):
-    await websocket.accept()
-    while True:
-        user_input = await websocket.receive_text()
-        chat_log.append({'role': 'user', 'content': user_input})
-        chat_responses.append(user_input)
+app = FastAPI()
+handler = Mangum(app)
+templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 
-        try:
-            response = openai.chat.completions.create(
-                model='gpt-4',
-                messages=chat_log,
-                temperature=0.6,
-                stream=True
-            )
+chat_limiter = RateLimiter(
+    per_minute=int(os.getenv("CHAT_LIMIT_PER_MINUTE", "10")),
+    per_day=int(os.getenv("CHAT_LIMIT_PER_DAY", "500")),
+)
+image_limiter = RateLimiter(
+    per_minute=int(os.getenv("IMAGE_LIMIT_PER_MINUTE", "2")),
+    per_day=int(os.getenv("IMAGE_LIMIT_PER_DAY", "25")),
+)
 
-            ai_response = ''
-            for chunk in response:
-                if chunk.choices[0].delta.content is not None:
-                    ai_response += chunk.choices[0].delta.content
-                    await websocket.send_text(chunk.choices[0].delta.content)
-            chat_responses.append(ai_response)
+_client: AsyncOpenAI | None = None
 
-        except Exception as e:
-            await websocket.send_text(f'Error: {str(e)}')
-            break
+
+def get_client() -> AsyncOpenAI:
+    """Create the OpenAI client on first use, so the pages load without a key."""
+    global _client
+    if _client is None:
+        # OPENAI_API_SECRET_KEY is the name existing deployments use for chat.
+        key = os.getenv("OPENAI_API_SECRET_KEY") or os.getenv("OPENAI_API_KEY")
+        _client = AsyncOpenAI(api_key=key, timeout=60)
+    return _client
+
+
+def visitor_id(connection: Request | WebSocket) -> str:
+    # Behind a host's proxy, the visitor is the first forwarded address. It can be
+    # spoofed, so the limiters' daily caps count everyone together.
+    forwarded = connection.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[0].strip()
+    return connection.client.host if connection.client else "unknown"
+
 
 @app.get("/", response_class=HTMLResponse)
 async def chat_page(request: Request):
-    return templates.TemplateResponse("home.html", {"request": request, "chat_responses": chat_responses})
-
-chat_log = [{
-    'role': 'system',
-    'content': 'You are a plant and flower specialist AI, completely dedicated to teaching others how \
-                to garden and take care of house plants. Please provide clear instructions on how to take care of plants, herbs, and flowers. \
-                Help people understand how to take care of their plants, herbs, and flowers.'
-}]
-
-@app.post("/", response_class=HTMLResponse)
-async def chat(request: Request, user_input: Annotated[str, Form()]):
-    chat_log.append({'role': 'user', 'content': user_input})
-    chat_responses.append(user_input)
-
-    response = client.chat.completions.create(
-        model='gpt-3.5-turbo',
-        messages=chat_log,
-        temperature=.6
+    return templates.TemplateResponse(
+        request, "home.html", {"max_input_chars": MAX_INPUT_CHARS}
     )
 
-    bot_response = response.choices[0].message.content
-    chat_log.append({'role': 'assistant', 'content': bot_response})
-    chat_responses.append(bot_response)
 
-    return templates.TemplateResponse("home.html", {"request": request, "chat_responses": chat_responses})
+@app.websocket("/ws")
+async def chat(websocket: WebSocket):
+    """Stream replies as JSON events: delta (text), done, or error (text).
 
-@app.get('/image', response_class=HTMLResponse)
+    The conversation belongs to this connection, so visitors never share one.
+    """
+    await websocket.accept()
+    history: list[dict[str, str]] = []
+
+    try:
+        while True:
+            user_input = (await websocket.receive_text()).strip()
+            if not user_input:
+                await websocket.send_json({"type": "done"})
+                continue
+            if len(user_input) > MAX_INPUT_CHARS:
+                await websocket.send_json({"type": "error", "text": TOO_LONG_MESSAGE})
+                continue
+            if not chat_limiter.allow(visitor_id(websocket)):
+                await websocket.send_json({"type": "error", "text": BUSY_MESSAGE})
+                continue
+
+            pending = [*history, {"role": "user", "content": user_input}]
+            reply = ""
+            try:
+                stream = await get_client().chat.completions.create(
+                    model=CHAT_MODEL,
+                    messages=[{"role": "system", "content": SYSTEM_PROMPT}, *pending],
+                    # This model only accepts a temperature with reasoning off.
+                    reasoning_effort="none",
+                    temperature=0.6,
+                    max_completion_tokens=MAX_REPLY_TOKENS,
+                    stream=True,
+                )
+                async with stream:
+                    async for chunk in stream:
+                        text = chunk.choices[0].delta.content if chunk.choices else None
+                        if text:
+                            reply += text
+                            await websocket.send_json({"type": "delta", "text": text})
+                if not reply:
+                    raise RuntimeError("The model returned an empty reply")
+            except WebSocketDisconnect:
+                raise
+            except Exception:
+                logger.exception("Chat reply failed")
+                await websocket.send_json({"type": "error", "text": FAILED_MESSAGE})
+                continue
+
+            pending.append({"role": "assistant", "content": reply})
+            history = pending[-MAX_HISTORY_MESSAGES:]
+            await websocket.send_json({"type": "done"})
+    except WebSocketDisconnect:
+        pass
+
+
+@app.get("/image", response_class=HTMLResponse)
 async def image_page(request: Request):
-    return templates.TemplateResponse("image.html", {"request": request})
+    return render_image_page(request)
 
-@app.post('/image', response_class=HTMLResponse)
-async def create_image(request: Request, user_input: Annotated[str, Form()]):
-    response = client.images.generate(
-        prompt=user_input,
-        n=1,
-        size="256x256"
+
+@app.post("/image", response_class=HTMLResponse)
+async def create_image(request: Request, user_input: Annotated[str, Form()] = ""):
+    prompt = user_input.strip()
+    if not prompt:
+        return render_image_page(request, 400, error="Please describe an image first.")
+    if len(prompt) > MAX_INPUT_CHARS:
+        return render_image_page(request, 400, error=TOO_LONG_MESSAGE)
+    if not image_limiter.allow(visitor_id(request)):
+        return render_image_page(request, 429, error=BUSY_MESSAGE, prompt=prompt)
+
+    try:
+        response = await get_client().images.generate(
+            model=IMAGE_MODEL,
+            prompt=prompt,
+            n=1,
+            size="1024x1024",
+            quality="low",
+            output_format="jpeg",
+        )
+        image_url = f"data:image/jpeg;base64,{response.data[0].b64_json}"
+    except Exception:
+        logger.exception("Image generation failed")
+        return render_image_page(request, 502, error=FAILED_MESSAGE, prompt=prompt)
+
+    return render_image_page(request, image_url=image_url, prompt=prompt)
+
+
+def render_image_page(request: Request, status_code: int = 200, **context):
+    return templates.TemplateResponse(
+        request,
+        "image.html",
+        {"max_input_chars": MAX_INPUT_CHARS, **context},
+        status_code=status_code,
     )
-
-    image_url = response.data[0].url
-    return templates.TemplateResponse('image.html', {'request': request, 'image_url': image_url})
