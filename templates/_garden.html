@@ -17,4 +17,26 @@
     <use href="#flower" transform="translate(106 58) rotate(8) scale(1.1)"/>
     <use href="#flower" transform="translate(48 140) rotate(-18) scale(.8)"/>
     <use href="#flower" transform="translate(174 160) rotate(22) scale(.7)"/>
+    {# Drawn facing right, so it points along its path. #}
+    <g class="ladybug">
+        <g class="ladybug-body">
+            <path class="legs" d="M5-6 8-11M0-7V-12M-5-6-8-11"/>
+            <path class="legs legs-right" d="M5 6 8 11M0 7V12M-5 6-8 11"/>
+            <path class="feelers" d="M12-2C14-3 15-5 17-5M12 2C14 3 15 5 17 5"/>
+            <circle class="head" cx="9" r="5"/>
+            <circle class="eye" cx="11" cy="-2.6" r="1.2"/>
+            <circle class="eye" cx="11" cy="2.6" r="1.2"/>
+            <ellipse class="head" rx="8.5" ry="7"/>
+            <g class="wing">
+                <path class="shell" d="M8 0C8-6 4-9-1-9-7-9-10-5-10 0Z"/>
+                <circle class="dot" cx="3" cy="-5" r="1.8"/>
+                <circle class="dot" cx="-3.5" cy="-3.6" r="2"/>
+            </g>
+            <g class="wing wing-right">
+                <path class="shell" d="M8 0C8 6 4 9-1 9-7 9-10 5-10 0Z"/>
+                <circle class="dot" cx="3" cy="5" r="1.8"/>
+                <circle class="dot" cx="-3.5" cy="3.6" r="2"/>
+            </g>
+        </g>
+    </g>
 </svg>
