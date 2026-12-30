@@ -6,7 +6,7 @@ An AI gardening assistant for houseplants, herbs and flowers. Ask a question and
 
 **[Try the live demo](https://daffodil-chatbot.onrender.com/)** (the first visit can take a minute or so while the server wakes up)
 
-![Daffodil's welcome screen, with starter questions and tips](docs/welcome.jpg)
+![Daffodil's welcome screen, with a card for plant photos, starter questions and tips](docs/welcome.jpg)
 
 ![Daffodil answering a question about windowsill herbs](docs/chat.jpg)
 
