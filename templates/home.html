@@ -18,6 +18,13 @@
                 {% include '_garden.html' %}
             </div>
 
+            <button class="photo-card" type="button" data-choose-photo>
+                {{ garden_icon('magnifier') }}
+                <span><strong>Is something wrong with your plant?</strong>
+                <span class="with-mouse">Drag a photo here or choose one,</span><span class="with-touch">Take or choose a photo,</span>
+                and Daffodil will look for the problem.</span>
+            </button>
+
             <section aria-labelledby="startersTitle">
                 <h3 class="section-title" id="startersTitle">Try one of these</h3>
                 <div class="starters">
@@ -47,16 +54,28 @@
 </main>
 
 <div class="composer-bar">
+    <p class="notice photo-error" id="photoError" role="alert" hidden></p>
     <form class="composer" id="composer">
+        <div class="photo-preview" id="photoPreview" hidden>
+            <img alt="Photo to send">
+            <button type="button" aria-label="Remove photo">{{ icon('close') }}</button>
+        </div>
+        <input id="photoChooser" type="file" accept="image/*" hidden>
+        <button class="attach" type="button" data-choose-photo aria-label="Add a photo" title="Add a photo">{{ icon('photo') }}</button>
         <textarea id="userInput" rows="1" maxlength="{{ max_input_chars }}" aria-label="Your question"
                   placeholder="Ask about a plant" autocomplete="off"></textarea>
         <button class="send" type="submit" aria-label="Send" disabled>{{ icon('send') }}</button>
     </form>
-    <p class="fine-print">Refreshing clears your chat. AI can be wrong, so check before eating a plant or keeping it near pets.</p>
+    <p class="fine-print">Refreshing clears your chat. Messages and photos go to OpenAI to be answered. AI can be wrong, so check before eating a plant or keeping it near pets.</p>
+</div>
+
+<div class="drop-hint" id="dropHint" hidden>
+    <div>{{ garden_icon('magnifier') }}Drop your plant photo</div>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="/static/markdown.js"></script>
+<script src="/static/photo.js"></script>
 <script src="/static/chat.js"></script>
 {% endblock %}

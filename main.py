@@ -1,3 +1,4 @@
+import base64
 import logging
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ IMAGE_MODEL = os.getenv("IMAGE_MODEL", "gpt-image-2.6-flare")
 MAX_INPUT_CHARS = 2000
 MAX_REPLY_TOKENS = 1500
 MAX_HISTORY_MESSAGES = 20
+MAX_PHOTO_BYTES = 2_000_000  # The page sends photos far smaller than this
 
 SYSTEM_PROMPT = (
     "You are a plant and flower specialist AI, completely dedicated to teaching others how "
@@ -30,12 +32,21 @@ SYSTEM_PROMPT = (
     "their plants, herbs, and flowers. Format answers with short paragraphs, bold key terms, "
     "and bulleted or numbered lists. Don't use tables. "
     "Keep every answer under 400 words, even when asked for a long or complete guide. If a "
-    "topic needs more, cover the essentials and offer to go deeper on one part."
+    "topic needs more, cover the essentials and offer to go deeper on one part. "
+    "When someone shares a photo, say which plant it looks like, what you can see, the most "
+    "likely cause and how sure you are, then what to do next. If the photo is too unclear to "
+    "tell, ask for a closer or brighter one. If it doesn't show a plant, say so and ask for "
+    "one that does. Never say from a photo that a plant is safe to eat."
 )
 
 BUSY_MESSAGE = "Daffodil is getting a lot of requests right now. Please try again later."
 FAILED_MESSAGE = "Sorry, something went wrong. Please try again."
 CUT_OFF_MESSAGE = "That answer reached the length limit. Ask Daffodil to continue for the rest."
+PHOTO_QUESTION = "What's wrong with this plant, and how can I help it?"
+PHOTO_BUSY_MESSAGE = (
+    "Daffodil can't look at more photos right now. Please try again later, or describe the plant."
+)
+BAD_PHOTO_MESSAGE = "That photo couldn't be read. Please try a different one."
 TOO_LONG_MESSAGE = f"Please keep messages under {MAX_INPUT_CHARS} characters."
 
 app = FastAPI()
@@ -47,6 +58,10 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 chat_limiter = RateLimiter(
     per_minute=int(os.getenv("CHAT_LIMIT_PER_MINUTE", "10")),
     per_day=int(os.getenv("CHAT_LIMIT_PER_DAY", "500")),
+)
+photo_limiter = RateLimiter(
+    per_minute=int(os.getenv("PHOTO_LIMIT_PER_MINUTE", "5")),
+    per_day=int(os.getenv("PHOTO_LIMIT_PER_DAY", "100")),
 )
 image_limiter = RateLimiter(
     per_minute=int(os.getenv("IMAGE_LIMIT_PER_MINUTE", "2")),
@@ -75,6 +90,24 @@ def visitor_id(connection: Request | WebSocket) -> str:
     return connection.client.host if connection.client else "unknown"
 
 
+def photo_message(question: str, photo: bytes) -> dict:
+    url = f"data:image/jpeg;base64,{base64.b64encode(photo).decode()}"
+    return {
+        "role": "user",
+        "content": [
+            {"type": "text", "text": question},
+            {"type": "image_url", "image_url": {"url": url}},
+        ],
+    }
+
+
+def without_photo(message: dict) -> dict:
+    """Keep only the text of a message, so old photos aren't paid for again."""
+    if isinstance(message["content"], str):
+        return message
+    return {**message, "content": message["content"][0]["text"] + " (earlier photo removed)"}
+
+
 @app.get("/", response_class=HTMLResponse)
 async def chat_page(request: Request):
     return templates.TemplateResponse(
@@ -86,25 +119,48 @@ async def chat_page(request: Request):
 async def chat(websocket: WebSocket):
     """Stream replies as JSON events: delta (text), done (optional note), or error (text).
 
+    A photo arrives as a binary message just before the question about it.
     The conversation belongs to this connection, so visitors never share one.
     """
     await websocket.accept()
-    history: list[dict[str, str]] = []
+    history: list[dict] = []
+    waiting_photo: bytes | None = None
 
     try:
         while True:
-            user_input = (await websocket.receive_text()).strip()
+            message = await websocket.receive()
+            if message["type"] == "websocket.disconnect":
+                return
+            if message.get("bytes") is not None:
+                waiting_photo = message["bytes"]
+                continue
+
+            photo, waiting_photo = waiting_photo, None
+            user_input = (message.get("text") or "").strip()
+            if photo is not None and not user_input:
+                user_input = PHOTO_QUESTION
             if not user_input:
                 await websocket.send_json({"type": "done"})
                 continue
             if len(user_input) > MAX_INPUT_CHARS:
                 await websocket.send_json({"type": "error", "text": TOO_LONG_MESSAGE})
                 continue
+            if photo is not None and not (
+                photo.startswith(b"\xff\xd8\xff") and len(photo) <= MAX_PHOTO_BYTES
+            ):
+                await websocket.send_json({"type": "error", "text": BAD_PHOTO_MESSAGE})
+                continue
             if not chat_limiter.allow(visitor_id(websocket)):
                 await websocket.send_json({"type": "error", "text": BUSY_MESSAGE})
                 continue
+            if photo is not None and not photo_limiter.allow(visitor_id(websocket)):
+                await websocket.send_json({"type": "error", "text": PHOTO_BUSY_MESSAGE})
+                continue
 
-            pending = [*history, {"role": "user", "content": user_input}]
+            if photo is None:
+                pending = [*history, {"role": "user", "content": user_input}]
+            else:
+                pending = [*map(without_photo, history), photo_message(user_input, photo)]
             reply = ""
             cut_off = False
             try:

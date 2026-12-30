@@ -1,3 +1,4 @@
+import base64
 import re
 from types import SimpleNamespace
 
@@ -55,6 +56,7 @@ def openai(monkeypatch):
     fake = FakeOpenAI()
     monkeypatch.setattr(main, "_client", fake)
     monkeypatch.setattr(main, "chat_limiter", RateLimiter(100, 1000))
+    monkeypatch.setattr(main, "photo_limiter", RateLimiter(100, 1000))
     monkeypatch.setattr(main, "image_limiter", RateLimiter(100, 1000))
     return fake
 
@@ -64,8 +66,13 @@ def client(openai):
     return TestClient(main.app)
 
 
-def ask(ws, text):
+JPEG = b"\xff\xd8\xff photo"
+
+
+def ask(ws, text, photo=None):
     """Send a message and return (reply text, final event)."""
+    if photo is not None:
+        ws.send_bytes(photo)
     ws.send_text(text)
     reply = ""
     while (event := ws.receive_json())["type"] == "delta":
@@ -136,6 +143,53 @@ def test_chat_is_rate_limited(client, openai, monkeypatch):
         ask(ws, "one")
         assert ask(ws, "two")[1] == {"type": "error", "text": main.BUSY_MESSAGE}
     assert len(openai.requests) == 1
+
+
+def photo_content(question, photo=JPEG):
+    url = f"data:image/jpeg;base64,{base64.b64encode(photo).decode()}"
+    return [{"type": "text", "text": question}, {"type": "image_url", "image_url": {"url": url}}]
+
+
+def test_photo_is_sent_and_remembered(client, openai):
+    with client.websocket_connect("/ws") as ws:
+        reply, event = ask(ws, "why yellow?", JPEG)
+        assert event == {"type": "done"}
+        ask(ws, "how much water?")
+    assert contents(openai.requests[-1]) == [photo_content("why yellow?"), reply, "how much water?"]
+
+
+def test_photo_without_text_asks_what_is_wrong(client, openai):
+    with client.websocket_connect("/ws") as ws:
+        ask(ws, "", JPEG)
+    assert contents(openai.requests[-1]) == [photo_content(main.PHOTO_QUESTION)]
+
+
+def test_only_the_latest_photo_is_kept(client, openai):
+    with client.websocket_connect("/ws") as ws:
+        reply, _ = ask(ws, "first", JPEG)
+        ask(ws, "second", JPEG + b"2")
+    assert contents(openai.requests[-1]) == [
+        "first (earlier photo removed)",
+        reply,
+        photo_content("second", JPEG + b"2"),
+    ]
+
+
+@pytest.mark.parametrize("photo", [b"", b"not a photo", JPEG + b"x" * main.MAX_PHOTO_BYTES])
+def test_bad_photo_is_rejected_and_forgotten(client, openai, photo):
+    with client.websocket_connect("/ws") as ws:
+        assert ask(ws, "hi", photo)[1] == {"type": "error", "text": main.BAD_PHOTO_MESSAGE}
+        assert openai.requests == []
+        ask(ws, "no photo now")
+    assert contents(openai.requests[-1]) == ["no photo now"]
+
+
+def test_photos_are_rate_limited(client, openai, monkeypatch):
+    monkeypatch.setattr(main, "photo_limiter", RateLimiter(1, 1000))
+    with client.websocket_connect("/ws") as ws:
+        ask(ws, "one", JPEG)
+        assert ask(ws, "two", JPEG)[1] == {"type": "error", "text": main.PHOTO_BUSY_MESSAGE}
+        assert ask(ws, "text still works")[1] == {"type": "done"}
 
 
 def test_image_is_shown(client):

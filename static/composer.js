@@ -4,12 +4,15 @@ const composer = (() => {
     const form = document.getElementById("composer");
     const input = document.getElementById("userInput");
     const sendButton = form.querySelector(".send");
+    const placeholder = input.placeholder;
     let busy = false;
+    let photoState = "none"; // Or "preparing", then "ready" to send, even without text
 
     function refresh() {
         input.style.height = "auto";
         input.style.height = `${input.scrollHeight}px`;
-        sendButton.disabled = busy || !input.value.trim();
+        const hasContent = photoState === "ready" || input.value.trim();
+        sendButton.disabled = busy || photoState === "preparing" || !hasContent;
     }
 
     input.addEventListener("input", refresh);
@@ -22,7 +25,7 @@ const composer = (() => {
 
     for (const starter of document.querySelectorAll("[data-starter]")) {
         starter.addEventListener("click", () => {
-            if (busy) return;
+            if (busy || photoState === "preparing") return;
             input.value = starter.textContent.trim();
             refresh();
             form.requestSubmit();
@@ -43,6 +46,15 @@ const composer = (() => {
         focus,
         clear() {
             input.value = "";
+            refresh();
+        },
+        setPhotoState(value) {
+            photoState = value;
+            input.placeholder = {
+                none: placeholder,
+                preparing: "Getting your photo ready…",
+                ready: "Add a question, or just send",
+            }[value];
             refresh();
         },
         setBusy(value) {
