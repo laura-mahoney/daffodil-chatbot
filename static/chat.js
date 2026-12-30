@@ -113,7 +113,8 @@ function connect() {
 
 function send(socket, text, photo) {
     if (photo) socket.send(photo.blob); // The server pairs it with the next text
-    socket.send(text);
+    // On the live site, an empty message after a photo gets no reply, so send a space.
+    socket.send(text || " ");
 }
 
 composer.form.addEventListener("submit", (event) => {
