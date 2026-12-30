@@ -26,7 +26,8 @@
             </button>
 
             <section aria-labelledby="startersTitle">
-                <h3 class="section-title" id="startersTitle">Try one of these</h3>
+                <h3 class="section-title" id="startersTitle">Start a chat</h3>
+                <p class="section-hint">Pick a question to ask Daffodil, or type your own below.</p>
                 <div class="starters">
                     {% for question in [
                         'Why are my pothos leaves turning yellow?',
@@ -34,13 +35,14 @@
                         'When should I plant daffodil bulbs?',
                         'What houseplants can survive low light?',
                     ] %}
-                    <button class="starter" type="button" data-starter>{{ question }}{{ icon('arrow') }}</button>
+                    <button class="starter question" type="button" data-starter>{{ icon('chat') }}{{ question }}</button>
                     {% endfor %}
                 </div>
             </section>
 
             <section aria-labelledby="tipsTitle">
-                <h3 class="section-title" id="tipsTitle">Get a better answer</h3>
+                <h3 class="section-title" id="tipsTitle">Tips</h3>
+                <p class="section-hint">A few details help Daffodil give you a better answer.</p>
                 <dl class="tips">
                     <div><dt>{{ garden_icon('plant') }}Name the plant</dt><dd>If you’re not sure, describe its leaves and flowers.</dd></div>
                     <div><dt>{{ garden_icon('watering-can') }}Describe its spot</dt><dd>Say how much light it gets and how often you water.</dd></div>
