@@ -158,9 +158,10 @@ def test_photo_is_sent_and_remembered(client, openai):
     assert contents(openai.requests[-1]) == [photo_content("why yellow?"), reply, "how much water?"]
 
 
-def test_photo_without_text_asks_what_is_wrong(client, openai):
+@pytest.mark.parametrize("text", ["", " "])  # The page sends a space
+def test_photo_without_text_asks_what_is_wrong(client, openai, text):
     with client.websocket_connect("/ws") as ws:
-        ask(ws, "", JPEG)
+        ask(ws, text, JPEG)
     assert contents(openai.requests[-1]) == [photo_content(main.PHOTO_QUESTION)]
 
 
