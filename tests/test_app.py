@@ -3,6 +3,7 @@ import re
 from types import SimpleNamespace
 
 import pytest
+from fastapi import WebSocketDisconnect
 from fastapi.testclient import TestClient
 
 import main
@@ -55,9 +56,9 @@ class FakeOpenAI:
 def openai(monkeypatch):
     fake = FakeOpenAI()
     monkeypatch.setattr(main, "_client", fake)
-    monkeypatch.setattr(main, "chat_limiter", RateLimiter(100, 1000))
-    monkeypatch.setattr(main, "photo_limiter", RateLimiter(100, 1000))
-    monkeypatch.setattr(main, "image_limiter", RateLimiter(100, 1000))
+    monkeypatch.setattr(main, "chat_limiter", RateLimiter(100, 1000, 1000))
+    monkeypatch.setattr(main, "photo_limiter", RateLimiter(100, 1000, 1000))
+    monkeypatch.setattr(main, "image_limiter", RateLimiter(100, 1000, 1000))
     return fake
 
 
@@ -138,7 +139,7 @@ def test_long_message_is_rejected(client, openai):
 
 
 def test_chat_is_rate_limited(client, openai, monkeypatch):
-    monkeypatch.setattr(main, "chat_limiter", RateLimiter(1, 1000))
+    monkeypatch.setattr(main, "chat_limiter", RateLimiter(1, 1000, 1000))
     with client.websocket_connect("/ws") as ws:
         ask(ws, "one")
         assert ask(ws, "two")[1] == {"type": "error", "text": main.BUSY_MESSAGE}
@@ -186,7 +187,7 @@ def test_bad_photo_is_rejected_and_forgotten(client, openai, photo):
 
 
 def test_photos_are_rate_limited(client, openai, monkeypatch):
-    monkeypatch.setattr(main, "photo_limiter", RateLimiter(1, 1000))
+    monkeypatch.setattr(main, "photo_limiter", RateLimiter(1, 1000, 1000))
     with client.websocket_connect("/ws") as ws:
         ask(ws, "one", JPEG)
         assert ask(ws, "two", JPEG)[1] == {"type": "error", "text": main.PHOTO_BUSY_MESSAGE}
@@ -208,7 +209,7 @@ def test_image_error_is_friendly(client, openai):
 
 
 def test_image_is_rate_limited(client, openai, monkeypatch):
-    monkeypatch.setattr(main, "image_limiter", RateLimiter(1, 1000))
+    monkeypatch.setattr(main, "image_limiter", RateLimiter(1, 1000, 1000))
     client.post("/image", data={"user_input": "a rose"})
     assert client.post("/image", data={"user_input": "a rose"}).status_code == 429
     assert len(openai.requests) == 1
@@ -217,6 +218,12 @@ def test_image_is_rate_limited(client, openai, monkeypatch):
 def test_empty_image_prompt_is_rejected(client, openai):
     assert client.post("/image", data={"user_input": "  "}).status_code == 400
     assert openai.requests == []
+
+
+def test_image_prompt_cannot_add_code_to_the_page(client):
+    page = client.post("/image", data={"user_input": "<script>alert(1)</script>"})
+    assert "<script>alert(1)" not in page.text
+    assert "&lt;script&gt;alert(1)" in page.text
 
 
 def test_image_line_breaks_count_once(client, openai):
@@ -235,7 +242,7 @@ def test_too_long_image_prompt_is_kept(client, openai):
 
 def test_limiter_windows_reset():
     now = [0.0]
-    limiter = RateLimiter(per_minute=1, per_day=3, clock=lambda: now[0])
+    limiter = RateLimiter(per_minute=1, per_visitor_day=2, per_day=3, clock=lambda: now[0])
     assert limiter.allow("a") and not limiter.allow("a")
     assert limiter.allow("b")
     now[0] = 60
@@ -243,6 +250,51 @@ def test_limiter_windows_reset():
     assert not limiter.allow("c")  # Daily cap covers everyone
     now[0] = 86400
     assert limiter.allow("c")
+
+
+def test_one_visitor_cannot_use_up_the_day():
+    now = [0.0]
+    limiter = RateLimiter(per_minute=1, per_visitor_day=2, per_day=100, clock=lambda: now[0])
+    for minute in range(2):
+        now[0] = minute * 60
+        assert limiter.allow("greedy")
+    now[0] = 120
+    assert not limiter.allow("greedy")
+    assert limiter.allow("someone else")
+    now[0] = 86400
+    assert limiter.allow("greedy")
+
+
+@pytest.mark.parametrize(
+    "headers, visitor",
+    [
+        ({"cf-connecting-ip": "1.2.3.4", "x-forwarded-for": "9.9.9.9"}, "1.2.3.4"),
+        ({"x-forwarded-for": "1.2.3.4, 5.6.7.8"}, "1.2.3.4"),
+        ({"cf-connecting-ip": "2001:db8:1:2:3:4:5:6"}, "2001:db8:1:2::/64"),
+        ({"x-forwarded-for": "nonsense"}, "nonsense"),
+        ({}, "10.0.0.1"),
+    ],
+)
+def test_visitor_is_identified(headers, visitor):
+    connection = SimpleNamespace(headers=headers, client=SimpleNamespace(host="10.0.0.1"))
+    assert main.visitor_id(connection) == visitor
+
+
+def test_other_websites_cannot_use_the_app(client, openai):
+    other = {"origin": "https://other.example"}
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect("/ws", headers=other):
+            pass
+    page = client.post("/image", data={"user_input": "a rose"}, headers=other)
+    assert page.status_code == 403
+    assert openai.requests == []
+
+
+def test_own_pages_can_use_the_app(client):
+    own = {"origin": "http://testserver"}
+    with client.websocket_connect("/ws", headers=own) as ws:
+        assert ask(ws, "hi")[1] == {"type": "done"}
+    assert client.post("/image", data={"user_input": "a rose"}, headers=own).status_code == 200
 
 
 @pytest.mark.parametrize("path", ["/", "/image"])

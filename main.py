@@ -1,8 +1,10 @@
 import base64
+import ipaddress
 import logging
 import os
 from pathlib import Path
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Form, Request, WebSocket, WebSocketDisconnect
@@ -57,14 +59,17 @@ templates = Jinja2Templates(directory=BASE_DIR / "templates")
 
 chat_limiter = RateLimiter(
     per_minute=int(os.getenv("CHAT_LIMIT_PER_MINUTE", "10")),
+    per_visitor_day=int(os.getenv("CHAT_LIMIT_PER_VISITOR_DAY", "50")),
     per_day=int(os.getenv("CHAT_LIMIT_PER_DAY", "500")),
 )
 photo_limiter = RateLimiter(
     per_minute=int(os.getenv("PHOTO_LIMIT_PER_MINUTE", "5")),
+    per_visitor_day=int(os.getenv("PHOTO_LIMIT_PER_VISITOR_DAY", "15")),
     per_day=int(os.getenv("PHOTO_LIMIT_PER_DAY", "100")),
 )
 image_limiter = RateLimiter(
     per_minute=int(os.getenv("IMAGE_LIMIT_PER_MINUTE", "2")),
+    per_visitor_day=int(os.getenv("IMAGE_LIMIT_PER_VISITOR_DAY", "5")),
     per_day=int(os.getenv("IMAGE_LIMIT_PER_DAY", "25")),
 )
 
@@ -82,12 +87,26 @@ def get_client() -> AsyncOpenAI:
 
 
 def visitor_id(connection: Request | WebSocket) -> str:
-    # Behind a host's proxy, the visitor is the first forwarded address. It can be
-    # spoofed, so the limiters' daily caps count everyone together.
-    forwarded = connection.headers.get("x-forwarded-for", "")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return connection.client.host if connection.client else "unknown"
+    # Cloudflare, in front of the live site, sets cf-connecting-ip itself. Without it,
+    # use the first forwarded address. That can be faked, so the limiters also have a
+    # daily cap that counts everyone together.
+    address = (
+        connection.headers.get("cf-connecting-ip")
+        or connection.headers.get("x-forwarded-for", "").split(",")[0].strip()
+        or (connection.client.host if connection.client else "unknown")
+    )
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return address
+    # One home or phone usually has a whole /64 block of IPv6 addresses to pick from.
+    return str(ipaddress.ip_network((ip, 64), strict=False)) if ip.version == 6 else address
+
+
+def from_another_site(connection: Request | WebSocket) -> bool:
+    """Tell if a browser sent this from another website, which would use up our limits."""
+    origin = connection.headers.get("origin")
+    return origin is not None and urlsplit(origin).netloc != connection.headers.get("host")
 
 
 def photo_message(question: str, photo: bytes) -> dict:
@@ -122,6 +141,9 @@ async def chat(websocket: WebSocket):
     A photo arrives as a binary message just before the question about it.
     The conversation belongs to this connection, so visitors never share one.
     """
+    if from_another_site(websocket):
+        await websocket.close()
+        return
     await websocket.accept()
     history: list[dict] = []
     waiting_photo: bytes | None = None
@@ -208,6 +230,8 @@ async def image_page(request: Request):
 
 @app.post("/image", response_class=HTMLResponse)
 async def create_image(request: Request, user_input: Annotated[str, Form()] = ""):
+    if from_another_site(request):
+        return render_image_page(request, 403, error=FAILED_MESSAGE)
     # Browsers send line breaks as two characters but count them as one.
     prompt = user_input.replace("\r\n", "\n").strip()
     if not prompt:

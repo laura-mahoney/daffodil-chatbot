@@ -35,7 +35,7 @@ An AI gardening assistant for houseplants, herbs and flowers. Ask a question and
 A few design decisions:
 
 - **One conversation per connection.** Chat history lives only as long as the WebSocket, so visitors can't see each other's messages and no database is needed. The trade-off is that refreshing the page starts a new chat.
-- **Limits on use.** The demo is public and each request costs money, so there are limits per visitor and per day, plus caps on message length and conversation history.
+- **Limits on use.** The demo is public and each request costs money, so each visitor has a limit per minute and per day, and everyone together has a daily limit. Other websites can't use the chat. There are also caps on message length and conversation history.
 - **Safe formatting.** AI replies are untrusted text. A small Markdown renderer builds page elements directly and never inserts reply text as HTML.
 - **Small, private photos.** The browser shrinks each photo before sending it, which keeps costs down and strips hidden details such as location. The app never saves photos to disk, and only the latest one stays in the conversation.
 - **No frontend framework.** The app has two pages, so plain JavaScript keeps it small, with no build step.
